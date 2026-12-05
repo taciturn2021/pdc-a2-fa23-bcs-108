@@ -103,10 +103,18 @@ while :; do
     fi
     if echo "$STATUS" | grep -q 'KernelWorkerStatus.QUEUED' && [ $((NOW - QSTART)) -ge $((QUEUE_REPUSH_MIN * 60)) ] \
             && [ "$REPUSHES" -lt "$MAX_REPUSHES" ]; then
+        PREV_ID="$ACTIVE_ID"
         REPUSHES=$((REPUSHES + 1))
         ACTIVE_ID="${KERNEL_ID}-r${REPUSHES}"
         log "Still queued after ${QUEUE_REPUSH_MIN} min (known Kaggle T4 queue stall): re-pushing as $ACTIVE_ID"
-        kaggle kernels delete "$ACTIVE_ID" -y >/dev/null 2>&1 || true
+        # Deleting a kernel is Kaggle's only way to cancel its queued run, so cancel the stuck
+        # re-push before starting the next one. The main kernel is never deleted: it holds the
+        # version history of the first training run.
+        if [ "$PREV_ID" != "$KERNEL_ID" ]; then
+            log "Cancelling stuck run $PREV_ID"
+            kaggle kernels delete "$PREV_ID" -y >/dev/null 2>&1 || true
+        fi
+        kaggle kernels delete "$ACTIVE_ID" -y >/dev/null 2>&1 || true   # leftover from an earlier build
         push_kernel "$ACTIVE_ID"
         QSTART=$(date +%s); LAST=""
     fi
@@ -143,10 +151,30 @@ echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin >/d
 trap 'docker logout >/dev/null 2>&1 || true' EXIT
 log "docker build $IMAGE:$VERSION"
 docker build -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+
+# Health-check the new image before publishing anything, so a broken image can never reach
+# Docker Hub or replace the running app. If it fails, nothing has changed yet: reject.
+CANDIDATE="${APP_NAME}-candidate"
+docker rm -f "$CANDIDATE" >/dev/null 2>&1 || true
+docker run -d --name "$CANDIDATE" --network "$APP_NETWORK" "$IMAGE:$VERSION" >/dev/null
+CAND_OK=""
+for _ in $(seq 1 40); do
+    CV="$(curl -fsS --max-time 5 "http://${CANDIDATE}:8000/accuracy" 2>/dev/null | jq -r '.model_version' 2>/dev/null || true)"
+    [ "$CV" = "$VERSION" ] && { CAND_OK=1; break; }
+    sleep 3
+done
+docker rm -f "$CANDIDATE" >/dev/null 2>&1 || true
+if [ -z "$CAND_OK" ]; then
+    echo "model rejected (new image failed its health check before publishing; running app left unchanged)"
+    exit 0
+fi
+log "New image passed its health check"
+
 retry docker push "$IMAGE:$VERSION" || die "docker push failed"
 retry docker push "$IMAGE:latest" || die "docker push failed"
 
 log "Replacing running container $APP_NAME"
+PREV_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$APP_NAME" 2>/dev/null || true)"
 docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
 docker run -d --restart always --name "$APP_NAME" --network "$APP_NETWORK" \
     -p "${APP_PORT_BIND}:8000" "$IMAGE:$VERSION"
@@ -155,7 +183,16 @@ for _ in $(seq 1 60); do
     [ "$SERVED" = "$VERSION" ] && break
     sleep 3
 done
-[ "$SERVED" = "$VERSION" ] || die "new container did not come up serving $VERSION"
+if [ "$SERVED" != "$VERSION" ]; then
+    log "New container did not come up serving $VERSION"
+    if [ -n "$PREV_IMAGE" ]; then
+        log "Restoring the previous container ($PREV_IMAGE)"
+        docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+        docker run -d --restart always --name "$APP_NAME" --network "$APP_NETWORK" \
+            -p "${APP_PORT_BIND}:8000" "$PREV_IMAGE" >/dev/null || true
+    fi
+    die "deploy of $VERSION failed after publishing; previous container restored"
+fi
 curl -fsS "$APP_URL/accuracy"; echo
 echo "model deployed ($VERSION, accuracy $NEW_ACC > $CUR_ACC)"
 
