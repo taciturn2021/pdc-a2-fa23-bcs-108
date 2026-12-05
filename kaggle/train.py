@@ -8,6 +8,7 @@ import random
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import torch
 import torch.distributed as dist
@@ -166,6 +167,27 @@ def read_batch_csv(path, images_dir, class_idx, test_set):
     if not samples:
         print("WARNING: no usable rows in the batch file; retraining on the replay sample only")
     return samples, skipped + in_test
+
+
+def prewarm(samples, threads=32):
+    """Read every image once with many threads so later epochs hit the page cache.
+    Kaggle's /kaggle/input is network storage: a cold first epoch is latency-bound
+    (~64 img/s measured), parallel reads hide that latency."""
+    paths = sorted({p for p, _ in samples})
+    t0, failed = time.time(), 0
+
+    def read(path):
+        try:
+            with open(path, "rb") as f:
+                while f.read(1 << 20):
+                    pass
+            return 0
+        except OSError:
+            return 1
+
+    with ThreadPoolExecutor(threads) as ex:
+        failed = sum(ex.map(read, paths, chunksize=64))
+    print(f"prewarm: read {len(paths)} files in {time.time() - t0:.0f}s ({failed} failed)", flush=True)
 
 
 # ---------------------------------------------------------------- model
@@ -395,8 +417,10 @@ def main():
     print(f"n_train: {len(train_samples)}, n_test: {len(test_samples)}, epochs: {cfg['epochs']}")
 
     cfg.update(port=29500, evaluate=True, save=True)
-    result, wall = run_training(world, cfg, train_samples, test_samples, classes)
-    train_minutes = round(wall / 60, 1)
+    t_run = time.time()  # train_minutes = data staging + training + evaluation
+    prewarm(train_samples + test_samples)
+    result, _ = run_training(world, cfg, train_samples, test_samples, classes)
+    train_minutes = round((time.time() - t_run) / 60, 1)
     acc = float(result["accuracy"])
 
     gpus, minutes = int(world), float(train_minutes)
