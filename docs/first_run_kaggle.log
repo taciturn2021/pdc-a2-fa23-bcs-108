@@ -1,0 +1,59 @@
+[{"stream_name":"stdout","time":13.285356859,"data":"=== INPUTS ===\n"}
+,{"stream_name":"stdout","time":13.28541028,"data":"--- tree of /kaggle/input ---\n"}
+,{"stream_name":"stdout","time":13.285416574,"data":"datasets\n"}
+,{"stream_name":"stdout","time":13.285420348,"data":"  dansbecker\n"}
+,{"stream_name":"stdout","time":13.28542414,"data":"    food-101\n"}
+,{"stream_name":"stdout","time":13.410606614,"data":"      food-101\n"}
+,{"stream_name":"stdout","time":13.410802476,"data":"      food-101.zip\n"}
+,{"stream_name":"stdout","time":13.411051151,"data":"  taciturn2021\n"}
+,{"stream_name":"stdout","time":13.411068409,"data":"    pdc-a2-batches\n"}
+,{"stream_name":"stdout","time":13.489638775,"data":"      placeholder.txt\n"}
+,{"stream_name":"stdout","time":13.489816429,"data":"    pdc-a2-checkpoint\n"}
+,{"stream_name":"stdout","time":13.597665792,"data":"      test.txt\n"}
+,{"stream_name":"stdout","time":13.597921075,"data":"      train.txt\n"}
+,{"stream_name":"stdout","time":14.16402321,"data":"images_dir: /kaggle/input/datasets/dansbecker/food-101/food-101/food-101/images\n"}
+,{"stream_name":"stdout","time":14.164052647,"data":"ckpt_dir:   /kaggle/input/datasets/taciturn2021/pdc-a2-checkpoint\n"}
+,{"stream_name":"stdout","time":14.164057322,"data":"batch_dir:  /kaggle/input/datasets/taciturn2021/pdc-a2-batches\n"}
+,{"stream_name":"stdout","time":14.298430802,"data":"train ids: 70700, test ids: 20200, classes: 101\n"}
+,{"stream_name":"stdout","time":14.298456228,"data":"=== GPU ===\n"}
+,{"stream_name":"stdout","time":14.333573034,"data":"GPU count: 2\n"}
+,{"stream_name":"stdout","time":14.333598651,"data":"Tesla T4\n"}
+,{"stream_name":"stdout","time":14.333603026,"data":"Tesla T4\n"}
+,{"stream_name":"stdout","time":14.366401984,"data":"Downloading: \"https://download.pytorch.org/models/resnet50-11ad3fa6.pth\" to /root/.cache/torch/hub/checkpoints/resnet50-11ad3fa6.pth\n"}
+,{"stream_name":"stdout","time":14.998900547,"data":"=== RUN TYPE: FIRST ===\n"}
+,{"stream_name":"stdout","time":14.998935883,"data":"n_train: 70700, n_test: 20200, epochs: 16\n"}
+,{"stream_name":"stdout","time":181.431420455,"data":"prewarm: read 90900 files in 166s (0 failed)\n"}
+,{"stream_name":"stdout","time":183.454481286,"data":"DDP: world_size=2, torch sees 2 GPU(s)\n"}
+,{"stream_name":"stdout","time":387.612014133,"data":"epoch 1/16 loss 2.9720 time 203.5s 347 img/s\n"}
+,{"stream_name":"stdout","time":589.211034406,"data":"epoch 2/16 loss 1.6635 time 201.6s 350 img/s\n"}
+,{"stream_name":"stdout","time":791.623736341,"data":"epoch 3/16 loss 1.4570 time 202.4s 349 img/s\n"}
+,{"stream_name":"stdout","time":987.734604417,"data":"epoch 4/16 loss 1.3398 time 196.1s 360 img/s\n"}
+,{"stream_name":"stdout","time":1184.818496514,"data":"epoch 5/16 loss 1.2573 time 197.1s 359 img/s\n"}
+,{"stream_name":"stdout","time":1383.657036972,"data":"epoch 6/16 loss 1.1829 time 198.8s 355 img/s\n"}
+,{"stream_name":"stdout","time":1582.413220166,"data":"epoch 7/16 loss 1.1207 time 198.8s 355 img/s\n"}
+,{"stream_name":"stdout","time":1782.853488056,"data":"epoch 8/16 loss 1.0628 time 200.4s 353 img/s\n"}
+,{"stream_name":"stdout","time":1985.006490186,"data":"epoch 9/16 loss 1.0217 time 202.2s 350 img/s\n"}
+,{"stream_name":"stdout","time":2183.682097705,"data":"epoch 10/16 loss 0.9865 time 198.7s 356 img/s\n"}
+,{"stream_name":"stdout","time":2382.12873447,"data":"epoch 11/16 loss 0.9583 time 198.4s 356 img/s\n"}
+,{"stream_name":"stdout","time":2584.351976976,"data":"epoch 12/16 loss 0.9376 time 202.2s 349 img/s\n"}
+,{"stream_name":"stdout","time":2783.462101172,"data":"epoch 13/16 loss 0.9236 time 199.1s 355 img/s\n"}
+,{"stream_name":"stdout","time":2984.526525416,"data":"epoch 14/16 loss 0.9151 time 201.1s 351 img/s\n"}
+,{"stream_name":"stdout","time":3186.560830083,"data":"epoch 15/16 loss 0.9087 time 202.0s 350 img/s\n"}
+,{"stream_name":"stdout","time":3385.410696057,"data":"epoch 16/16 loss 0.9072 time 198.8s 355 img/s\n"}
+,{"stream_name":"stdout","time":3438.787943238,"data":"TEST top-1 accuracy: 0.8383 (16934/20200)\n"}
+,{"stream_name":"stdout","time":3440.11169319,"data":"=== metrics.json ===\n"}
+,{"stream_name":"stdout","time":3440.111742037,"data":"{\n"}
+,{"stream_name":"stdout","time":3440.111756194,"data":"  \"accuracy\": 0.8383,\n"}
+,{"stream_name":"stdout","time":3440.111761744,"data":"  \"model_version\": \"build-0\",\n"}
+,{"stream_name":"stdout","time":3440.11176723,"data":"  \"trained_on_batch\": \"none\",\n"}
+,{"stream_name":"stdout","time":3440.111772501,"data":"  \"gpus\": 2,\n"}
+,{"stream_name":"stdout","time":3440.111776891,"data":"  \"train_minutes\": 57.1,\n"}
+,{"stream_name":"stdout","time":3440.11178138,"data":"  \"student_id\": \"FA23-BCS-108\"\n"}
+,{"stream_name":"stdout","time":3440.111786215,"data":"}\n"}
+,{"stream_name":"stderr","time":3444.68312136,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":3444.683154153,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":3444.908110027,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":3444.908144032,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":3445.665923807,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":3446.654153729,"data":"[NbConvertApp] Writing 377836 bytes to __results__.html\n"}
+]

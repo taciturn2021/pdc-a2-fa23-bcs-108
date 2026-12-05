@@ -18,14 +18,21 @@ APP_URL="${APP_URL:-http://food-app:8000}"   # app container on the same Docker 
 APP_PORT_BIND="127.0.0.1:8001"                # host port; public access via Cloudflare tunnel
 APP_NETWORK="jenkins-net"
 KAGGLE_TIMEOUT_MIN=40       # total wait for the Kaggle run (assignment requirement)
-QUEUE_REPUSH_MIN=6          # Kaggle sometimes leaves GPU runs stuck in "queued": re-push after this
-MAX_REPUSHES=3
+QUEUE_REPUSH_MIN=3          # Kaggle sometimes leaves GPU runs stuck in "queued": re-push after this
+MAX_REPUSHES=6
 
 BUILD_NUMBER="${BUILD_NUMBER:-0}"
 WORKSPACE="${WORKSPACE:-$(pwd)}"
 WORK="${WORKSPACE}/.pipeline"
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
+retry() {  # retry transient Kaggle/Docker API failures (e.g. HTTP 429) with back-off
+    local n=0
+    until "$@"; do
+        n=$((n + 1)); [ "$n" -ge 4 ] && return 1
+        log "attempt $n failed, retrying in $((30 * n))s: $1 $2 $3"; sleep $((30 * n))
+    done
+}
 
 rm -rf "$WORK" && mkdir -p "$WORK"
 : "${KAGGLE_API_TOKEN:?KAGGLE_API_TOKEN not set (Jenkins credential kaggle-api-token)}"
@@ -47,7 +54,7 @@ log "New batch: $BATCH_FILE ($(($(wc -l < "$BATCH_FILE") - 1)) rows)"
 wait_dataset_ready() {  # $1 = dataset ref
     local status=""
     for _ in $(seq 1 60); do
-        status="$(kaggle datasets status "$1" 2>&1 | tail -n 1 | tr -d '[:space:]')"
+        status="$(kaggle datasets status "$1" 2>&1 | tail -n 1 | tr -d '[:space:]' || true)"
         [ "$status" = "ready" ] && { log "Dataset $1 is ready"; return 0; }
         sleep 10
     done
@@ -61,7 +68,8 @@ cat > "$WORK/batch/dataset-metadata.json" <<EOF
 {"id": "${BATCH_DS}", "title": "pdc-a2-batches", "licenses": [{"name": "CC0-1.0"}]}
 EOF
 log "Uploading $BATCH_NAME as a new version of $BATCH_DS"
-kaggle datasets version -p "$WORK/batch" -m "${BATCH_NAME} (Jenkins build #${BUILD_NUMBER})" -q
+retry kaggle datasets version -p "$WORK/batch" -m "${BATCH_NAME} (Jenkins build #${BUILD_NUMBER})" -q \
+    || die "could not upload the batch to Kaggle"
 sleep 15
 wait_dataset_ready "$BATCH_DS" || die "batch dataset upload did not become ready"
 
@@ -70,7 +78,7 @@ push_kernel() {  # $1 = kernel id
     rm -rf "$WORK/kernel" && cp -r kaggle "$WORK/kernel"
     jq --arg id "$1" --arg t "${1#*/}" '.id=$id | .title=$t' kaggle/kernel-metadata.json > "$WORK/kernel/kernel-metadata.json"
     log "kaggle kernels push -p kaggle/ (as $1, accelerator NvidiaTeslaT4 = GPU T4 x2)"
-    kaggle kernels push -p "$WORK/kernel" --accelerator NvidiaTeslaT4
+    retry kaggle kernels push -p "$WORK/kernel" --accelerator NvidiaTeslaT4 || die "kaggle kernels push failed"
 }
 
 ACTIVE_ID="$KERNEL_ID"
@@ -79,7 +87,7 @@ START=$(date +%s); QSTART=$START; REPUSHES=0; LAST=""
 
 # --------------------------------------------------------------------------- (3) poll
 while :; do
-    STATUS="$(kaggle kernels status "$ACTIVE_ID" 2>&1 | tail -n 1)"
+    STATUS="$(kaggle kernels status "$ACTIVE_ID" 2>&1 | tail -n 1 || true)"  # tolerate transient API errors
     [ "$STATUS" != "$LAST" ] && log "$STATUS" && LAST="$STATUS"
     case "$STATUS" in
         *KernelWorkerStatus.COMPLETE*) break ;;
@@ -102,13 +110,13 @@ while :; do
         push_kernel "$ACTIVE_ID"
         QSTART=$(date +%s); LAST=""
     fi
-    sleep 20
+    sleep 30
 done
 log "Kaggle run finished in $(( ($(date +%s) - START) / 60 )) min"
 
 # --------------------------------------------------------------------------- (4) download
 mkdir -p "$WORK/out"
-kaggle kernels output "$ACTIVE_ID" -p "$WORK/out" -q
+retry kaggle kernels output "$ACTIVE_ID" -p "$WORK/out" -q || die "could not download the kernel output"
 [ -s "$WORK/out/model.pt" ] && [ -s "$WORK/out/metrics.json" ] || die "model.pt/metrics.json missing from kernel output"
 log "New model metrics:"; cat "$WORK/out/metrics.json"; echo
 NEW_ACC="$(jq -r '.accuracy' "$WORK/out/metrics.json")"
@@ -135,8 +143,8 @@ echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin >/d
 trap 'docker logout >/dev/null 2>&1 || true' EXIT
 log "docker build $IMAGE:$VERSION"
 docker build -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
-docker push "$IMAGE:$VERSION"
-docker push "$IMAGE:latest"
+retry docker push "$IMAGE:$VERSION" || die "docker push failed"
+retry docker push "$IMAGE:latest" || die "docker push failed"
 
 log "Replacing running container $APP_NAME"
 docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
@@ -159,7 +167,7 @@ cat > "$WORK/ckpt/dataset-metadata.json" <<EOF
 {"id": "${CKPT_DS}", "title": "pdc-a2-checkpoint", "licenses": [{"name": "CC0-1.0"}]}
 EOF
 log "Uploading model.pt as a new version of $CKPT_DS"
-if kaggle datasets version -p "$WORK/ckpt" -m "$VERSION (acc $NEW_ACC)" -q; then
+if retry kaggle datasets version -p "$WORK/ckpt" -m "$VERSION (acc $NEW_ACC)" -q; then
     sleep 15; wait_dataset_ready "$CKPT_DS" || log "WARNING: checkpoint dataset not confirmed ready"
 else
     log "WARNING: checkpoint upload failed; the next retrain would start from the previous checkpoint"
