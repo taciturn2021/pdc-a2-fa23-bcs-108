@@ -8,3 +8,4 @@ config/
 *.md
 .gitignore
 app/test_local.py
+.pipeline/
