@@ -1,0 +1,16 @@
+{
+  "id": "taciturn2021/pdc-a2-food101-train",
+  "title": "pdc-a2-food101-train",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": ["dansbecker/food-101", "taciturn2021/pdc-a2-batches", "taciturn2021/pdc-a2-checkpoint"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

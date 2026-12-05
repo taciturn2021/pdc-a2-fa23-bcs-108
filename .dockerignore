@@ -1,0 +1,10 @@
+.git
+kaggle/
+data/
+train.txt
+test.txt
+config/
+**/__pycache__
+*.md
+.gitignore
+app/test_local.py
