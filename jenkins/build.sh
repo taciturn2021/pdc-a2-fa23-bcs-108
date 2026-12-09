@@ -17,7 +17,7 @@ APP_NAME="food-app"
 APP_URL="${APP_URL:-http://food-app:8000}"   # app container on the same Docker network
 APP_PORT_BIND="127.0.0.1:8001"                # host port; public access via Cloudflare tunnel
 APP_NETWORK="jenkins-net"
-KAGGLE_TIMEOUT_MIN=40       # total wait for the Kaggle run (assignment requirement)
+KAGGLE_TIMEOUT_MIN=720      # wait up to 12 h while the Kaggle run is queued or running (instructor update, 9 Dec); fail only on a Kaggle error
 QUEUE_REPUSH_MIN=3          # Kaggle sometimes leaves GPU runs stuck in "queued": re-push after this
 MAX_REPUSHES=6
 
